@@ -1,0 +1,28 @@
+name: Lean 4 CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan & Lean toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Fetch Mathlib cache and build
+        run: |
+          lake exe cache get
+          lake build
+
+      - name: Verify axioms and zero sorry
+        run: |
+          ! grep -rn "\bsorry\b\|\badmit\b" LeanEval/ | grep -v "zero-\`sorry\`\|any \`sorry\`"
+          printf 'import LeanEval\n#print axioms LeanEval.Topology.HopfInvariantOne.hSpace_sphere_of_mem\n#print axioms LeanEval.Topology.HopfInvariantOne.two_pow_dvd_three_pow_sub_one_iff\n#print axioms LeanEval.Topology.HopfInvariantOne.adams_atiyah_algebraic\n#print axioms LeanEval.Topology.HopfInvariantOne.even_sphere_not_hSpace\n#print axioms LeanEval.Topology.HopfInvariantOne.hSpace_sphere_iff_of_kTheory\n' | lake env lean --stdin
